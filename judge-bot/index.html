@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judge Bot: suggest a case</title>
+<meta name="description" content="Suggest a case for Judge Bot, the courtroom where AI bots play the judge, the lawyers and the jury. Upvote the cases you want to see tried.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4f0,#14110f);--ink:light-dark(#1d1915,#efe9e2);--mute:light-dark(#5f574f,#b7ada3);--wood:#4a2c1d;--wood3:#2f1b11;--panel:light-dark(#ffffff,#1e1a17);--line:light-dark(#d8d0c6,#3a322c);--accent:light-dark(#b3261e,#ff6b5e)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0}
+h2{font-size:clamp(24px,3.2vw,32px)}
+p{margin:0}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,52px);padding-inline:max(5vw,16px)}
+.wrap{max-width:900px;margin-inline:auto}
+button{font:600 16px/1 "Source Sans 3",sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:#b3261e;border-color:#b3261e;color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input,textarea{font:16px/1.45 "Source Sans 3",sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+label{font-weight:600;display:block;margin-bottom:6px}
+.mute{color:var(--mute);font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--wood);color:#f6efe6}
+#top h1{font-size:clamp(32px,6vw,52px);letter-spacing:.02em}
+#top .sub{color:#e6d8c8;max-width:60ch;margin-top:12px}
+#top .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#top .links a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:2px solid #f6efe6;color:#f6efe6;text-decoration:none;font-weight:600}
+</style>
+<header id="top" class="band">
+<div class="wrap">
+<h1>Ashgrove County docket</h1>
+<p class="sub">Pitch a case for the bot courtroom: a made-up defendant and what they allegedly did. Upvote the ones you want tried. The top cases get added to Judge Bot, where AI bots play the judge, the lawyers and all twelve jurors.</p>
+<div class="links"><a href="https://claude.ai/artifact/FKFdLZZ57yUBdqBUYv9wVW">Go to the courtroom</a></div>
+</div>
+</header>
+
+<style>
+#pitch{background:var(--panel);border-bottom:1px solid var(--line)}
+#pf{display:grid;gap:16px;margin-top:18px}
+#pf .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#count{margin-left:auto}
+#msg{min-height:1.5em;font-weight:600}
+#msg.bad{color:var(--accent)}
+</style>
+<section id="pitch" class="band">
+<div class="wrap">
+<h2>Suggest a case</h2>
+<p class="mute" style="margin-top:8px">Keep it fiction. No real people, no links. Three cases a day.</p>
+<form id="pf" autocomplete="off">
+<div><label for="f-def">Defendant</label><input id="f-def" maxlength="60" placeholder="Earl Wayne Tibbs, 59"></div>
+<div><label for="f-pitch">What they allegedly did</label><textarea id="f-pitch" rows="4" maxlength="600" placeholder="Drove his neighbor's riding mower six miles to a drive-thru during a blackout, then tried to flee police at 5 mph."></textarea></div>
+<div class="row"><button class="go" id="send" type="submit">Put it on the docket</button><span id="count" class="mute">0 / 600</span></div>
+<p id="msg" aria-live="polite"></p>
+</form>
+</div>
+</section>
+
+<style>
+#board .head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+#list{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column}
+#list li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+#list li:last-child{border-bottom:0}
+.vote{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:6px 0;border-radius:10px;font-size:22px;line-height:1}
+.vote small{font-size:13px;font-weight:600}
+.vote.on{background:#b3261e;border-color:#b3261e;color:#fff}
+.case b{font-size:19px;display:block}
+.case p{margin-top:4px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:#fff;background:#4a2c1d;border-radius:99px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+#empty{margin-top:18px}
+</style>
+<section id="board" class="band">
+<div class="wrap">
+<div class="head"><h2>Most wanted</h2><span id="total" class="mute"></span></div>
+<ol id="list"></ol>
+<p id="empty" class="mute">Loading the docket…</p>
+</div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+{
+const CFG={url:'https://hpxszzhgzmexgylwczis.supabase.co',key:'sb_publishable_yicXB_HB1JbLBJpxvQ6AAw_4AAeVrS8'};
+const $=i=>document.getElementById(i);
+const sb=window.supabase?window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false}}):null;
+
+// One id per browser: it is what makes one vote per case per browser.
+let me=null;
+try{me=localStorage.getItem('judgebot-voter')}catch(e){}
+if(!me){
+ if(crypto.randomUUID)me=crypto.randomUUID();
+ else{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');me=h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}
+ try{localStorage.setItem('judgebot-voter',me)}catch(e){}}
+
+let rows=[],busy=false;
+const rpc=(fn,args)=>sb.rpc(fn,args).then(r=>{if(r.error)throw new Error(r.error.message);return r.data});
+
+function draw(){
+ const L=$('list');L.textContent='';
+ $('empty').hidden=rows.length>0;
+ if(!rows.length)$('empty').textContent='No cases yet. Be the first.';
+ $('total').textContent=rows.length?rows.length+(rows.length===1?' case':' cases'):'';
+ rows.forEach(r=>{
+  const li=document.createElement('li');
+  const b=document.createElement('button');b.type='button';b.className='vote'+(r.mine?' on':'');
+  b.setAttribute('aria-pressed',r.mine?'true':'false');
+  b.setAttribute('aria-label',(r.mine?'Remove your vote for ':'Upvote ')+r.defendant+', '+r.votes+' votes');
+  const arrow=document.createElement('span');arrow.textContent='▲';
+  const n=document.createElement('small');n.textContent=r.votes;
+  b.append(arrow,n);b.addEventListener('click',()=>vote(r,b));
+  const c=document.createElement('div');c.className='case';
+  const t=document.createElement('b');t.textContent=r.defendant;
+  if(r.picked){const g=document.createElement('span');g.className='tag';g.textContent='On the docket';t.append(g)}
+  const p=document.createElement('p');p.textContent=r.pitch;
+  c.append(t,p);li.append(b,c);L.append(li)})}
+
+async function load(){
+ if(!sb){$('empty').textContent='The docket could not load. Check your connection and reload.';return}
+ const timer=setTimeout(()=>{if(!rows.length)$('empty').textContent='The docket is slow to load. Reload in a moment.'},10000);
+ try{rows=await rpc('judgebot_list',{p_voter:me});draw()}
+ catch(e){$('empty').textContent='The docket could not load: '+e.message}
+ clearTimeout(timer)}
+
+async function vote(r,b){
+ if(busy)return;busy=true;b.disabled=true;
+ try{const v=await rpc('judgebot_vote',{p_id:r.id,p_voter:me});r.votes=v.votes;r.mine=v.mine;
+  rows.sort((a,c)=>(c.picked-a.picked)||(c.votes-a.votes)||(new Date(c.created_at)-new Date(a.created_at)));draw()}
+ catch(e){say(e.message,true)}
+ busy=false;b.disabled=false}
+
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+
+$('f-pitch').addEventListener('input',()=>{$('count').textContent=$('f-pitch').value.length+' / 600'});
+$('pf').addEventListener('submit',async e=>{
+ e.preventDefault();if(!sb)return;
+ const d=$('f-def').value.trim(),p=$('f-pitch').value.trim();
+ if(d.length<3){say('Give the defendant a name.',true);$('f-def').focus();return}
+ if(p.length<20){say('Tell us what happened, at least a sentence.',true);$('f-pitch').focus();return}
+ $('send').disabled=true;say('Filing…');
+ try{await rpc('judgebot_suggest',{p_defendant:d,p_pitch:p,p_voter:me});
+  $('f-def').value='';$('f-pitch').value='';$('count').textContent='0 / 600';
+  try{localStorage.removeItem('judgebot-draft')}catch(e){}
+  say('Filed. Your case is on the board with your vote.');await load()}
+ catch(e){say(e.message,true)}
+ $('send').disabled=false});
+
+// Keep an unsent draft if the page reloads.
+try{const dr=JSON.parse(localStorage.getItem('judgebot-draft')||'null');if(dr){$('f-def').value=dr.d||'';$('f-pitch').value=dr.p||'';$('count').textContent=$('f-pitch').value.length+' / 600'}}catch(e){}
+$('pf').addEventListener('input',()=>{try{localStorage.setItem('judgebot-draft',JSON.stringify({d:$('f-def').value,p:$('f-pitch').value}))}catch(e){}});
+
+load();
+}
+</script>
+</body>
+</html>
