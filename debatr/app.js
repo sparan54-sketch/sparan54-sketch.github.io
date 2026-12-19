@@ -39,6 +39,12 @@
     if (h >= 1) return h + 'h ' + (m % 60) + 'm';
     return Math.max(m, 1) + 'm';
   }
+  function dur(sec) { return sec >= 3600 ? Math.round(sec / 3600) + ' h' : Math.round(sec / 60) + ' min'; }
+  function durWords(sec) { return sec >= 3600 ? Math.round(sec / 3600) + ' hours' : Math.round(sec / 60) + ' minutes'; }
+  function left(ms) {
+    if (ms >= 3600000) return Math.floor(ms / 3600000) + 'h ' + ('0' + Math.floor(ms % 3600000 / 60000)).slice(-2) + 'm';
+    return mmss(ms);
+  }
   function mmss(ms) {
     var s = Math.max(0, Math.ceil(ms / 1000));
     return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
@@ -147,7 +153,7 @@
       el('p', { class: 'side', text: (k === 'l' ? 'Left' : 'Right') + (apart ? ' podium' : '') }),
       el('p', { class: 'label', text: side.label }),
       el('p', { class: 'who' },
-        b.status === 'matched' && side.nick ? el('span', { class: 'dot' + (side.here ? ' on' : ''), title: side.here ? 'At the podium' : 'Away' }) : null,
+        
         whoLine(side, b.status === 'open', apart),
         side.nick && side.rank != null && apart ? ' \u00b7 ' + side.rank : null,
         side.mystery ? ' \u00b7 Mystery' : null),
@@ -167,9 +173,8 @@
     return 'Waiting to start';
   }
   function footLine(b) {
-    if (b.status === 'open') return 'Weight is locked. The other podium is open.';
-    if (b.status === 'matched') return 'Both podiums are taken. The clock starts when both are on the page.';
-    if (b.status === 'live') return 'On the clock now.';
+    if (b.status === 'open') return b.turn_no ? 'Weight is locked. Answer the opening to take the other podium.' : 'Waiting on the opening speech.';
+    if (b.status === 'live') return (b[b.turn_side].nick || 'Seat') + ' to speak, ' + left(Date.parse(b.turn_deadline) - now()) + ' left.';
     if (b.status === 'voting') return b.can_vote ? 'Read it and vote.' : (b.my_vote ? 'Your vote is in.' : 'The room is voting.');
     if (b.result === 'forfeit') return 'One missed clock ended it.';
     if (b.result === 'draw') return 'The room split even. No rank moved.';
@@ -182,6 +187,7 @@
         el('p', { class: 'eyebrow', text: statusWord(b) + ' \u00b7 ' + b.topic_name }),
         el('span', { class: 'price', text: headRight(b) })),
       el('h2', { text: b.claim }),
+      b.status === 'open' && b.opening ? el('p', { class: 'opening', text: '\u201c' + (b.opening.length > 180 ? b.opening.slice(0, 177).replace(/\s+\S*$/, '') + '\u2026' : b.opening) + '\u201d' }) : null,
       el('div', { class: 'podiums' }, pod(b, 'l'), pod(b, 'r')),
       el('p', { class: 'cardfoot', text: footLine(b) }));
   }
@@ -195,7 +201,7 @@
     var w = q.waiting;
     function sideBtn(k) {
       var taken = w && w.open_side !== k;
-      var b = button(taken ? q[k].label + ' \u00b7 ' + w.nick : 'Take ' + q[k].label, 'btn ' + (k === 'l' ? 'left' : 'right'), take(k));
+      var b = button(taken ? q[k].label + ' \u00b7 ' + w.nick : (w ? 'Answer as ' : 'Take ') + q[k].label, 'btn ' + (k === 'l' ? 'left' : 'right'), take(k));
       b.style.whiteSpace = 'normal';
       if (taken) b.disabled = true;
       return b;
@@ -205,7 +211,7 @@
         el('p', { class: 'eyebrow', text: 'Today \u00b7 ' + q.topic_name }),
         el('span', { class: 'price', text: 'Left ' + tierLine(q.l) })),
       el('h2', { text: q.claim }),
-      w ? el('p', { class: 'small muted', text: 'One seat is waiting.' }) : null,
+      w ? el('p', { class: 'small muted', text: w.nick + ' has opened and is waiting for an answer.' }) : null,
       el('div', { class: 'votebtns' }, sideBtn('l'), sideBtn('r')),
       el('p', { class: 'cardfoot', text: 'Right is the mirror: ' + tierLine(q.r) + '.' }));
   }
@@ -302,11 +308,11 @@
     }));
   }
   function mineNotice() {
-    var hot = S.mine.filter(function (b) { return b.status === 'matched' || b.status === 'live'; });
-    if (!hot.length) return null;
-    return hot.map(function (b) {
-      var other = b[b.mine === 'l' ? 'r' : 'l'];
-      var msg = b.status === 'live' ? 'Your match is live: ' : (other.nick || 'A seat') + ' took the other podium: ';
+    return S.mine.map(function (b) {
+      var msg;
+      if (b.status === 'open' && !b.turn_no) msg = 'Write your opening to list this bout: ';
+      else if (b.status === 'live' && b.turn_side === b.mine) msg = 'Your turn, ' + left(Date.parse(b.turn_deadline) - now()) + ' left: ';
+      else return null;
       return el('div', { class: 'notice' }, msg, el('a', { href: '#/b/' + b.id, text: b.claim }));
     });
   }
@@ -325,14 +331,14 @@
         mineNotice(),
         arena(),
         el('ul', { class: 'stats' },
-          el('li', {}, el('p', { class: 'big', text: 'Quick' }), el('p', { class: 'lab', text: 'Match' })),
-          el('li', {}, el('p', { class: 'big', text: Math.round(s.turn_seconds / 60) + ' min' }), el('p', { class: 'lab', text: 'A turn' })),
+          el('li', {}, el('p', { class: 'big', text: 'Your' }), el('p', { class: 'lab', text: 'Own time' })),
+          el('li', {}, el('p', { class: 'big', text: dur(s.turn_seconds) }), el('p', { class: 'lab', text: 'A turn' })),
           el('li', {}, el('p', { class: 'big', text: s.rounds }), el('p', { class: 'lab', text: 'Rounds' })),
           el('li', {}, el('p', { class: 'big', text: S.topics.length }), el('p', { class: 'lab', text: 'Topics' }))),
         el('ol', { class: 'steps' },
-          [['Post', 'Write the claim. Pick a side. The weight locks before the bout is listed.'],
-           ['Accept', 'The board shows the side and the price. The other podium does not reprice it.'],
-           ['Quick match', 'Three rounds. Five minutes a turn. Say what you want. One missed clock forfeits.'],
+          [['Post', 'Write the claim. Pick a side. Make your opening speech. The weight locks before the bout is listed.'],
+           ['Answer', 'The board shows the opening, the side and the price. Answer it and the other podium is yours.'],
+           ['Match', s.rounds + ' rounds. ' + durWords(s.turn_seconds) + ' a turn, so nobody waits on a page. One missed clock forfeits.'],
            ['Card', 'The room votes. 0 to 100 a side. Rank moves on the margin, times the weight.']].map(function (p, i) {
             return el('li', { class: 'card' }, el('p', { class: 'num', text: i + 1 }), el('h2', { text: p[0] }), el('p', { class: 'small', style: 'margin:0', text: p[1] }));
           })),
@@ -349,12 +355,12 @@
         el('p', { class: 'small muted', text: "Each name opens today's questions. The list is the same for every seat, unless you already finished one. It turns over every 24 hours, at midnight Eastern." }),
         el('div', { class: 'section' },
           el('h2', { text: 'Open board' }),
-          el('p', { class: 'small muted', text: 'A seat already holds one side. The open podium is yours, on the left or the right.' }),
-          f.open.length ? f.open.map(boutCard) : el('div', { class: 'card' }, el('p', { style: 'margin:0', text: "No one is waiting right now. Take a side on one of today's questions below and the board has its next bout." }))),
-        f.live.length ? el('div', { class: 'section' }, el('h2', { text: 'On the clock' }), f.live.map(boutCard)) : null,
+          el('p', { class: 'small muted', text: 'A seat has made its opening. Answer it and the other podium is yours.' }),
+          f.open.length ? f.open.map(boutCard) : el('div', { class: 'card' }, el('p', { style: 'margin:0', text: "No opening is waiting right now. Take a side on one of today's questions below, write your opening, and the board has its next bout." }))),
+        f.live.length ? el('div', { class: 'section' }, el('h2', { text: 'In progress' }), f.live.map(boutCard)) : null,
         el('div', { class: 'section' },
           el('h2', { text: "Today's questions" }),
-          el('p', { class: 'small muted', text: 'One from each of eight topics. Take a side; the first seat to take the other one is your match.' }),
+          el('p', { class: 'small muted', text: 'One from each of eight topics. Take a side and write the opening; the first seat to answer is your match.' }),
           f.today.map(function (q) { return questionCard(q); })));
     });
   };
@@ -370,7 +376,7 @@
         topicChips(slug),
         el('div', { style: 'margin-top:16px' }, f.today.length ? f.today.map(function (q) { return questionCard(q); }) : el('p', { class: 'muted', text: 'You have sat every question in this topic. Post a take of your own.' })),
         f.open.length ? el('div', { class: 'section' }, el('h2', { text: 'Open board' }), f.open.map(boutCard)) : null,
-        f.live.length ? el('div', { class: 'section' }, el('h2', { text: 'On the clock' }), f.live.map(boutCard)) : null);
+        f.live.length ? el('div', { class: 'section' }, el('h2', { text: 'In progress' }), f.live.map(boutCard)) : null);
     });
   };
 
@@ -391,38 +397,46 @@
       });
     }
     function act(p) { return p.then(function () { return loadState(); }).then(fetchBout); }
+    function speakBox(kids, label) {
+      var max = st().turn_max_chars;
+      var ta = el('textarea', { id: 'speech', maxlength: max + 200, 'aria-label': 'Your speech', placeholder: 'Make the case. Rebut, explain, or press.' });
+      ta.value = draft;
+      var cnt = el('p', { class: 'count' });
+      var upd = function () { draft = ta.value; cnt.textContent = ta.value.length + ' / ' + max; cnt.className = 'count' + (ta.value.length > max ? ' over' : ''); };
+      ta.addEventListener('input', upd); upd();
+      kids.push(ta, cnt, button(label, 'btn wide', function () {
+        if (!ta.value.trim()) { toast('Say something.', true); return; }
+        return rpc('debatr_say', { p_id: b.id, p_body: ta.value }).then(function () { draft = ''; return loadState(); }).then(fetchBout);
+      }));
+    }
     function panel() {
-      var me = b.mine, other = me ? b[me === 'l' ? 'r' : 'l'] : null, mine = me ? b[me] : null, kids = [];
+      var me = b.mine, mine = me ? b[me] : null, kids = [], pen = st().mystery_walk_penalty;
+      var walk = function () { return act(rpc('debatr_leave', { p_id: b.id })).then(function () { location.hash = '#/'; }); };
       if (b.status === 'open') {
         var openK = b.l.nick ? 'r' : 'l';
-        kids.push(el('p', {}, 'Weight locked at post. Accept does not ask again. Win ' + x(b.l.win) + ' / loss ' + x(b.l.loss) + ' on the left. The right podium is the mirror: win ' + x(b.r.win) + ' / loss ' + x(b.r.loss) + '.'));
-        if (me) {
-          kids.push(el('p', { class: 'small muted', text: 'Waiting for a challenger. Send this page to someone who disagrees.' }));
+        if (me && !b.turn_no) {
+          kids.push(el('h3', { text: 'Make your opening.' }));
+          kids.push(el('p', { text: 'You speak first for ' + mine.label + '. The bout is listed once your opening is in, and whoever answers it takes the other podium. Then it is ' + durWords(b.turn_seconds) + ' a turn.' }));
+          speakBox(kids, 'Post the opening');
+        } else if (me) {
+          kids.push(el('h3', { text: 'Your opening is on the board.' }));
+          kids.push(el('p', { class: 'small muted', text: 'Waiting for a challenger. Send this page to someone who disagrees. Check back; once they answer, you have ' + durWords(b.turn_seconds) + ' for your next turn.' }));
           kids.push(button('Copy the link', 'btn ghost', function () {
             return navigator.clipboard.writeText(location.href).then(function () { toast('Link copied.'); }, function () { toast(location.href); });
           }));
-          kids.push(el('p', { class: 'small', style: 'margin:14px 0 0' }, mine.mystery
-            ? sureButton('Walk away (rank \u2212' + st().mystery_walk_penalty + ')', 'Walk away and lose ' + st().mystery_walk_penalty + ' rank? Tap again', 'linkbtn', function () { return act(rpc('debatr_leave', { p_id: b.id })).then(function () { location.hash = '#/'; }); })
-            : sureButton('Withdraw this bout', 'Withdraw it? Tap again', 'linkbtn', function () { return act(rpc('debatr_leave', { p_id: b.id })).then(function () { location.hash = '#/'; }); })));
-        } else {
-          kids.push(button('Take the ' + (openK === 'l' ? 'left' : 'right') + ' podium: ' + b[openK].label, 'btn wide ' + (openK === 'l' ? 'left' : 'right'), function () {
+        } else if (b.turn_no) {
+          kids.push(el('p', {}, 'Weight locked at post. Win ' + x(b[openK].win) + ' / loss ' + x(b[openK].loss) + ' on the open podium. ' + b.rounds + ' rounds, ' + durWords(b.turn_seconds) + ' a turn. Taking the podium starts your clock.'));
+          kids.push(button('Answer as ' + b[openK].label, 'btn wide ' + (openK === 'l' ? 'left' : 'right'), function () {
             if (!needSeat()) return;
             return act(rpc('debatr_accept', { p_id: b.id }));
           }));
-        }
-      } else if (b.status === 'matched') {
-        kids.push(el('h3', { text: 'Both podiums are taken.' }));
-        kids.push(el('p', { text: 'The clock starts when you are both on this page. Left speaks first. ' + b.rounds + ' rounds, ' + Math.round(b.turn_seconds / 60) + ' minutes a turn, ' + st().turn_max_chars + ' characters.' }));
-        if (me) {
-          var ready = other.here;
-          kids.push(el('p', { class: 'small ' + (ready ? '' : 'muted'), text: ready ? other.nick + ' is at the podium.' : other.nick + ' is not on this page yet. Keep it open; it checks every few seconds.' }));
-          var sb2 = button('Start the clock', 'btn wide', function () { return act(rpc('debatr_start', { p_id: b.id })); });
-          sb2.disabled = !ready; kids.push(sb2);
-          kids.push(el('p', { class: 'small', style: 'margin:14px 0 0' }, sureButton(mine.mystery ? 'Walk away (rank \u2212' + st().mystery_walk_penalty + ')' : 'Step down before it starts', 'Leave this bout? Tap again', 'linkbtn', function () {
-            return act(rpc('debatr_leave', { p_id: b.id })).then(function () { location.hash = '#/'; });
-          })));
         } else {
-          kids.push(el('p', { class: 'small muted', text: 'Waiting for both seats to be here.' }));
+          kids.push(el('p', { class: 'muted', style: 'margin:0', text: 'Waiting on the opening speech. It is listed once the opener has spoken.' }));
+        }
+        if (me) {
+          kids.push(el('p', { class: 'small', style: 'margin:14px 0 0' }, mine.mystery
+            ? sureButton('Walk away (rank \u2212' + pen + ')', 'Walk away and lose ' + pen + ' rank? Tap again', 'linkbtn', walk)
+            : sureButton('Withdraw this bout', 'Withdraw it? Tap again', 'linkbtn', walk)));
         }
       } else if (b.status === 'live') {
         var turn = b[b.turn_side], round = Math.floor(b.turn_no / 2) + 1, myTurn = me === b.turn_side;
@@ -430,18 +444,8 @@
         kids.push(el('p', { class: 'eyebrow', text: 'Round ' + round + ' of ' + b.rounds }));
         kids.push(clockEl);
         kids.push(el('p', { class: 'turnline', text: myTurn ? 'Your turn, ' + turn.label + '.' : turn.nick + ' (' + turn.label + ') to speak.' }));
-        if (myTurn) {
-          var max = st().turn_max_chars;
-          var ta = el('textarea', { id: 'speech', maxlength: max + 200, 'aria-label': 'Your speech', placeholder: 'Make the case. Rebut, explain, or press.' });
-          ta.value = draft;
-          var cnt = el('p', { class: 'count' });
-          var upd = function () { draft = ta.value; cnt.textContent = ta.value.length + ' / ' + max; cnt.className = 'count' + (ta.value.length > max ? ' over' : ''); };
-          ta.addEventListener('input', upd); upd();
-          kids.push(ta, cnt, button('Speak', 'btn wide', function () {
-            if (!ta.value.trim()) { toast('Say something.', true); return; }
-            return rpc('debatr_say', { p_id: b.id, p_body: ta.value }).then(function () { draft = ''; return fetchBout(); });
-          }));
-        }
+        if (myTurn) speakBox(kids, 'Speak');
+        else if (me) kids.push(el('p', { class: 'small muted', text: 'You can leave this page. Come back to see the answer; your clock starts when they speak.' }));
         if (me) {
           kids.push(el('p', { class: 'small', style: 'margin:14px 0 0' }, sureButton('Walk away (forfeit)', 'Forfeit this match? Tap again', 'linkbtn', function () { return act(rpc('debatr_leave', { p_id: b.id })); })));
         }
@@ -454,7 +458,7 @@
       } else {
         kids.push(el('p', { class: 'muted', style: 'margin:0', text: b.status === 'withdrawn' ? 'This bout was withdrawn before it started.' : 'This bout left the board before it started.' }));
       }
-      return el('div', { class: 'card' + (b.status === 'live' && me === b.turn_side ? ' yourturn' : '') }, kids);
+      return el('div', { class: 'card' + ((b.status === 'live' || (b.status === 'open' && !b.turn_no)) && me === b.turn_side ? ' yourturn' : '') }, kids);
     }
     function paint() {
       clockEl = null;
@@ -480,15 +484,15 @@
     function tick() {
       if (!clockEl || !b.turn_deadline) return;
       var ms = Date.parse(b.turn_deadline) - now();
-      clockEl.textContent = mmss(ms);
-      clockEl.className = 'clock' + (ms < 60000 ? ' low' : '');
+      clockEl.textContent = left(ms);
+      clockEl.className = 'clock' + (ms < 3600000 ? ' low' : '');
       if (ms <= -1500 && !tick.asked) { tick.asked = true; fetchBout().then(function () { tick.asked = false; }, function () { tick.asked = false; }); }
     }
     ctx.every(500, tick);
     ctx.poll(function () {
       if (b.status === 'closed' || b.status === 'withdrawn' || b.status === 'expired') return;
       return fetchBout();
-    }, function () { return b && (b.status === 'matched' || b.status === 'live') ? 3000 : 8000; });
+    }, function () { return b && b.status === 'live' && b.mine ? 6000 : 12000; });
     return fetchBout().then(function () { return root; });
   };
 
@@ -499,6 +503,10 @@
     var cnt = el('p', { class: 'count' });
     var upd = function () { cnt.textContent = claim.value.length + ' / ' + s.claim_max_chars; cnt.className = 'count' + (claim.value.length > s.claim_max_chars ? ' over' : ''); };
     claim.addEventListener('input', upd); upd();
+    var opening = el('textarea', { id: 'p-opening', placeholder: 'Your first speech. This is what a challenger reads and answers.' });
+    var ocnt = el('p', { class: 'count' });
+    var oupd = function () { ocnt.textContent = opening.value.length + ' / ' + s.turn_max_chars; ocnt.className = 'count' + (opening.value.length > s.turn_max_chars ? ' over' : ''); };
+    opening.addEventListener('input', oupd); oupd();
     var mine = el('input', { type: 'text', id: 'p-mine', maxlength: s.label_max_chars, placeholder: 'Subtitles' });
     var other = el('input', { type: 'text', id: 'p-other', maxlength: s.label_max_chars, placeholder: 'Dub' });
     function radio(name, value, title, sub, checked) {
@@ -510,24 +518,25 @@
       el('label', { for: 'p-mine' }, 'Your side, in a word or two'), mine,
       el('label', { for: 'p-other' }, 'The other side'), other,
       el('label', {}, 'Your podium'),
-      el('div', { class: 'choices two', role: 'radiogroup', 'aria-label': 'Your podium' }, radio('side', 'l', 'Left', 'Speaks first', true), radio('side', 'r', 'Right', 'Has the last word')),
+      el('div', { class: 'choices two', role: 'radiogroup', 'aria-label': 'Your podium' }, radio('side', 'l', 'Left', 'Crimson', true), radio('side', 'r', 'Right', 'Navy')),
       el('label', {}, 'The weight of your side ', el('span', { class: 'hint', text: 'How hard is it to win this side in front of a room? It locks when you post.' })),
       el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Weight' }, order.map(function (k) {
         return radio('tier', k, w[k].label, 'Win ' + x(w[k].win) + ' \u00b7 loss ' + x(w[k].loss), k === 'tossup');
       })),
-      el('div', { style: 'margin-top:20px' }));
+      el('label', { for: 'p-opening' }, 'Your opening speech ', el('span', { class: 'hint', text: 'You speak first. The bout is listed with it.' })), opening, ocnt,
+      el('div', { style: 'margin-top:8px' }));
     var go = el('button', { type: 'submit', class: 'btn wide', text: 'List the bout' });
     form.lastChild.appendChild(go);
     form.addEventListener('submit', run(go, function () {
       if (!needSeat()) return;
       var fd = new FormData(form);
-      return rpc('debatr_post', { p_topic: topic.value, p_claim: claim.value, p_my_label: mine.value, p_other_label: other.value, p_side: fd.get('side'), p_tier: fd.get('tier') })
+      return rpc('debatr_post', { p_topic: topic.value, p_claim: claim.value, p_my_label: mine.value, p_other_label: other.value, p_side: fd.get('side'), p_tier: fd.get('tier'), p_opening: opening.value })
         .then(function (b) { return loadState().then(function () { location.hash = '#/b/' + b.id; }); });
     }));
     return Promise.resolve(el('div', {},
       el('p', { class: 'eyebrow', text: 'Post' }),
       el('h1', { text: 'Put a side on the board.' }),
-      el('p', { text: 'Any public claim. Politics, film, history, a method, a book, a conspiracy. The weight is part of the post. A challenger sees your side and the price before they accept.' }),
+      el('p', { text: 'Any public claim. Politics, film, history, a method, a book, a conspiracy. Your opening speech goes up with it. A challenger sees your opening, your side and the price before they answer.' }),
       form));
   };
 
@@ -536,7 +545,7 @@
     return Promise.resolve(el('div', {},
       el('p', { class: 'eyebrow', text: 'Mystery debate' }),
       el('h1', { text: 'You do not pick the side.' }),
-      el('p', { text: 'A random claim. A podium assigned to you. If a seat is already waiting on the board, the card puts you across from it. Defend it, ranked. Walk away and the rank drops ' + s.mystery_walk_penalty + '. One card at a time.' }),
+      el('p', { text: 'A random claim. A podium assigned to you. If an opening is waiting on the board, the card puts you across from it and your clock starts. Otherwise you open. Walk away and the rank drops ' + s.mystery_walk_penalty + '. One card at a time.' }),
       held
         ? el('div', {}, el('div', { class: 'notice', text: 'You are holding a card.' }), boutCard(held))
         : button('Draw a card', 'btn wide', function () {
@@ -680,14 +689,14 @@
       el('p', { text: 'The floor is open. Politics, film, history, a cooking method, a conspiracy: all of it can be posted. The card still does not decide who is right. It records who the room thought argued it better. A slur, a threat, a personal attack, racial ranking, sexual content about a minor and a crime recipe do not get a podium.' }),
       el('dl', { class: 'rules' },
         row('Daily page', "Each topic opens the same questions for every seat that day. Finish one and it leaves your page for your cards. If you already sat a question that comes up again, a different one takes its place. Midnight Eastern refreshes the pages. A live match stays."),
-        row('Quick match', s.rounds + ' rounds. Each podium gets ' + mins + ' minutes a turn, back and forth, left first. Say what you want: rebut, explain why they are wrong, or press your case. ' + s.turn_max_chars + ' characters. The clock starts only when both seats are on the bout page. One missed clock forfeits.'),
+        row('Match', s.rounds + ' rounds, back and forth. Whoever posts makes the opening speech, and the bout is listed with it. Answering takes the other podium and starts the clock: ' + durWords(s.turn_seconds) + ' a turn, ' + s.turn_max_chars + ' characters. Nobody has to be online at the same time. One missed clock forfeits.'),
         row('The room', 'There is no referee. When the last speech is in, the bout goes to the Vote tab. One vote a bout from each device. The two seats cannot vote on their own bout. The split stays sealed until you vote.'),
         row('Closing', 'A bout closes at ' + s.votes_to_close + ' votes. If it sits ' + s.vote_window_hours + ' hours short of that, it closes with whoever leads. Even at the bell is a draw, and a draw moves nothing.'),
         row('Card', 'Each side scores its share of the vote, 0 to 100. The card keeps both scores, every round, and the final count.'),
         row('Rank', 'Everyone starts at ' + s.start_rank + '. The winner gains the vote margin, times ' + s.rank_k + ', times the win weight of their side. The loser drops the margin, times ' + s.rank_k + ', times the loss weight of theirs. A forfeit counts as ' + s.votes_to_close + '\u20130.'),
         row('Weight', 'Set at post, then locked. The other podium gets the mirror. Daily questions and Mystery cards bring their price with them.'),
         row('Dog payout', 'Winning the harder side pays more. A worse argument on that side still loses. It loses for less.'),
-        row('Mystery', 'A claim and an assigned side. If a seat is waiting on the board, the card seats you across from it. Walk away before the match and the rank drops ' + s.mystery_walk_penalty + '. One card at a time.'),
+        row('Mystery', 'A claim and an assigned side. If an opening is waiting on the board, the card seats you across from it. Walk away before the match and the rank drops ' + s.mystery_walk_penalty + '. One card at a time.'),
         row('Crowd', 'Vote for the side that wins and you score ' + s.crowd_points + '. A forfeit pays no Crowd points. The Crowd board lists seats only.'),
         row('Boards', 'Debaters and Crowd each have a weekly board and an all-time board. The week turns over Monday at midnight Eastern. Win rate prints after ' + s.win_rate_min_bouts + ' bouts.'),
         row('Seats', 'A nickname, tied to the browser you sat down in. No email, no password, no recovery. A seat holds up to ' + s.max_open_bouts + ' bouts that have not reached the vote.'),
@@ -796,7 +805,7 @@
         })();
       }
     };
-    var ready = S.settings ? Promise.resolve() : loadState();
+    var ready = loadState();   // every page opens on fresh state: your seat, your turns, the vote count
     ready.then(function () { return views[name](r[1], ctx); }).then(function (node) {
       if (my !== gen) return;
       main.replaceChildren(node);

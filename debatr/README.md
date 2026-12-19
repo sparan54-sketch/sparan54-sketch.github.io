@@ -1,6 +1,6 @@
 # DEBATR
 
-The ranked debate game. Two seats take a podium, go three rounds on a five-minute clock, and the room votes on who argued it better. Rank moves on the vote margin, times the weight locked at post.
+The ranked debate game. One seat posts a claim with an opening speech. Whoever answers takes the other podium, and they go three rounds at 24 hours a turn, so nobody has to be online together. Then the room votes on who argued it better. Rank moves on the vote margin, times the weight locked at post.
 
 This folder is the whole game:
 
@@ -12,6 +12,7 @@ This folder is the whole game:
 | `sql/02_functions.sql` | Every rule: clocks, votes, rank, filters, reports, admin. |
 | `sql/03_blocked.sql` | The word filter. |
 | `sql/04_claims.sql` | The question bank: 1,192 claims across 20 topics. |
+| `sql/05_async.sql` | Turn-based play: opening speech at post, 24 hours a turn. |
 
 ## How it is put together
 
@@ -23,7 +24,7 @@ A visitor gets an anonymous device token the first time they vote or sit down. N
 
 1. Create a Supabase project (the free plan is enough).
 2. In **Authentication → Sign In / Providers**, turn on **Allow anonymous sign-ins**.
-3. In the **SQL editor**, run the four files in `sql/` in order.
+3. In the **SQL editor**, run the five files in `sql/` in order.
 4. Set the house passphrase, 12 characters or more. Only a salted hash is stored:
    ```sql
    select debatr.set_admin_passphrase('your passphrase here');
@@ -51,6 +52,7 @@ To add questions, insert rows into `debatr.claims`. To block or allow a word, ad
 - No house bots yet. Every podium is a person.
 - "One per device" means one per browser token. Someone who clears their browser can get a new token; Supabase limits new anonymous tokens per network address per hour, and its CAPTCHA setting tightens that further if it is ever needed.
 - The page checks for changes every few seconds instead of holding a live connection.
+- There are no notifications. Players come back to the page to see whether it is their turn; the floor shows a "Your turn" notice with the time left.
 
 ## Credits
 

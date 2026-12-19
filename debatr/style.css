@@ -26,8 +26,9 @@ a { color: inherit; }
 .top { padding-top: 16px; }
 .brandrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { font-family: var(--serif); font-weight: 600; font-size: 24px; letter-spacing: 0.01em; text-decoration: none; }
-.brandright { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.chip { background: #e9e2d4; border-radius: 10px; padding: 9px 14px; font-weight: 500; font-size: 15px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.brandright { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brandright .btn { padding: 10px 13px; font-size: 15px; flex: none; }
+.chip { background: #e9e2d4; border-radius: 10px; padding: 9px 11px; font-weight: 500; font-size: 14px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .btn { display: inline-block; background: var(--ink); color: #fff; border: 1px solid var(--ink); border-radius: 10px; padding: 10px 16px; font: 600 16px var(--sans); text-decoration: none; cursor: pointer; text-align: center; white-space: nowrap; }
 .btn.ghost { background: var(--card); color: var(--ink); border-color: var(--line); }
 .btn.wide { display: block; width: 100%; padding: 13px 16px; }
@@ -75,6 +76,7 @@ p { margin: 0 0 12px; }
 .cardhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .cardhead .eyebrow { margin: 0; }
 .cardhead .price { font-size: 14px; color: var(--soft); text-align: right; }
+.opening { font-family: var(--serif); font-style: italic; font-size: 16px; color: #2e2924; margin: 0 0 12px; overflow-wrap: anywhere; }
 .cardfoot { color: var(--soft); font-size: 14px; margin: 12px 0 0; }
 
 /* Podiums */
@@ -165,7 +167,7 @@ th { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: 
 td.numcol, th.numcol { text-align: right; font-variant-numeric: tabular-nums; }
 
 .foot { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; color: var(--soft); font-size: 14px; }
-.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(92vw, 560px); background: var(--ink); color: #fff; border-radius: 12px; padding: 13px 16px; font-size: 15px; z-index: 20; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
+.toast { pointer-events: none; position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(92vw, 560px); background: var(--ink); color: #fff; border-radius: 12px; padding: 13px 16px; font-size: 15px; z-index: 20; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
 .toast.bad { background: var(--crimson-deep); }
 
 @media (max-width: 380px) {
