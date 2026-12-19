@@ -149,7 +149,7 @@ label { display: block; font-weight: 600; margin: 16px 0 6px; }
 .board .sub { color: var(--soft); font-size: 14px; margin: 0; }
 .board .val { font-family: var(--serif); font-size: 24px; font-variant-numeric: tabular-nums; }
 .kv { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; border: 1.5px solid var(--line); margin: 0 0 20px; }
-.kv div { padding: 12px; border: 0.75px solid var(--line); }
+.kv > div { padding: 12px; border: 0.75px solid var(--line); }
 .kv .big { font-family: var(--serif); font-size: 24px; line-height: 1.1; }
 .kv .lab { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin-top: 4px; }
 .rankbig { font-family: var(--serif); font-size: 64px; line-height: 1; margin: 0 0 4px; }
