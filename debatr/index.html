@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEBATR</title>
+<meta name="description" content="The ranked debate game. Take a podium, go three rounds, and let the room vote. Not a forum. Not a truth machine.">
+<meta name="theme-color" content="#f3efe6">
+<meta property="og:title" content="DEBATR">
+<meta property="og:description" content="The ranked debate game. Not a forum. Not a truth machine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="strip" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brandrow">
+      <a class="brand" href="#/">DEBATR</a>
+      <div class="brandright">
+        <a class="chip" id="seatchip" href="#/seat">Sit down</a>
+        <a class="btn" href="#/post">Post a take</a>
+      </div>
+    </div>
+    <nav class="nav" id="nav" aria-label="Sections">
+      <a href="#/" data-nav="floor">Floor</a>
+      <a href="#/mystery" data-nav="mystery">Mystery</a>
+      <a href="#/rank" data-nav="rank">Rank</a>
+      <a href="#/vote" data-nav="vote">Vote<span class="badge" id="votebadge" hidden></span></a>
+      <a href="#/cards" data-nav="cards">Cards</a>
+      <a href="#/rules" data-nav="rules">Rules</a>
+      <a href="#/seat" data-nav="seat">Seat</a>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1"><p class="muted">Opening the floor.</p></main>
+  <footer class="foot">
+    <span>DEBATR. No comment section.</span>
+    <a href="#/rules">House rules</a>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
