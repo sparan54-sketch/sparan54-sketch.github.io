@@ -103,6 +103,14 @@
     } catch (e) { console.error(e); HUB.store.errors.skills = true; }
     HUB.run();
   }
+  async function loadMarket() {
+    try {
+      const out = await rpc('garage_market', { p_token: token() });
+      if (!out || !out.ok) throw new Error('market');
+      HUB.store.market = out.market || [];
+    } catch (e) { console.error(e); HUB.store.errors.market = true; }
+    HUB.run();
+  }
   async function start() {
     let ok = false;
     try { ok = await loadData(); } catch (e) { console.error(e); }
@@ -110,6 +118,7 @@
     gate.hidden = true; hub.hidden = false;
     HUB.run();
     if (!skillsBundle) loadSkills();
+    if (!HUB.store.market) { delete HUB.store.errors.market; loadMarket(); }
   }
 
   function setupHub() {

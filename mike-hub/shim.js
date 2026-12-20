@@ -1,7 +1,7 @@
 // Small stand-in for the dashboard runtime the hub page was written for.
 (function () {
   const calcs = {}, draws = {}, listeners = [];
-  const store = { leads: null, leadstatus: null, leadlog: null, skills: null, errors: {} };
+  const store = { leads: null, leadstatus: null, leadlog: null, skills: null, market: null, errors: {} };
   let params = { region: 'nj', timing: '', cat: '', status: '' };
   try { Object.assign(params, JSON.parse(localStorage.getItem('mh.params') || '{}')); } catch (e) { /* ignore */ }
   function data(id) {
