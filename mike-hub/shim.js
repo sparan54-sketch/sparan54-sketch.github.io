@@ -2,8 +2,8 @@
 (function () {
   const calcs = {}, draws = {}, listeners = [];
   const store = { leads: null, leadstatus: null, leadlog: null, skills: null, market: null, errors: {} };
-  let params = { region: 'nj', timing: '', cat: '', status: '' };
-  try { Object.assign(params, JSON.parse(localStorage.getItem('mh.params') || '{}')); } catch (e) { /* ignore */ }
+  let params = { region: 'northeast', timing: '', cat: '', status: '' };
+  try { Object.assign(params, JSON.parse(localStorage.getItem('mh.p2') || '{}')); } catch (e) { /* ignore */ }
   function data(id) {
     if (store.errors[id]) return { status: 'error', data: null };
     if (id in store) return store[id] ? { status: 'ok', data: store[id] } : { status: 'loading', data: null };
@@ -39,8 +39,8 @@
     draw: (n, f) => { if (f) draws[n] = f; run(); },
     onData: (f) => { listeners.push(f); try { f(); } catch (e) { /* not ready */ } },
     params: () => params,
-    setParams: (p) => { Object.entries(p).forEach(([k, v]) => { params[k] = v == null ? '' : v; }); try { localStorage.setItem('mh.params', JSON.stringify(params)); } catch (e) { /* ignore */ } run(); },
-    resetParams: () => { params = { region: 'nj', timing: '', cat: '', status: '' }; run(); },
+    setParams: (p) => { Object.entries(p).forEach(([k, v]) => { params[k] = v == null ? '' : v; }); try { localStorage.setItem('mh.p2', JSON.stringify(params)); } catch (e) { /* ignore */ } run(); },
+    resetParams: () => { params = { region: 'northeast', timing: '', cat: '', status: '' }; run(); },
     setLink: (id) => { try { history.replaceState(null, '', '#' + id); } catch (e) { /* ignore */ } },
     colors: ['#2B59FF'],
     refresh: run,
