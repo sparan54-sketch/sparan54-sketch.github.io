@@ -3,7 +3,7 @@
   const calcs = {}, draws = {}, listeners = [];
   const store = { leads: null, leadstatus: null, leadlog: null, skills: null, market: null, errors: {} };
   let params = { region: 'northeast', timing: '', cat: '', status: '' };
-  try { Object.assign(params, JSON.parse(localStorage.getItem('mh.p2') || '{}')); } catch (e) { /* ignore */ }
+  try { const saved = JSON.parse(localStorage.getItem('mh.p2') || '{}'); ['region', 'timing', 'cat', 'signal', 'sort'].forEach((k) => { if (saved[k] != null) params[k] = saved[k]; }); } catch (e) { /* ignore */ }
   function data(id) {
     if (store.errors[id]) return { status: 'error', data: null };
     if (id in store) return store[id] ? { status: 'ok', data: store[id] } : { status: 'loading', data: null };
