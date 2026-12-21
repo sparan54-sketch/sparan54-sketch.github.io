@@ -138,6 +138,13 @@
     if (ok) { try { await loadData(); } catch (e) { /* keep showing */ } HUB.run(); }
     return ok;
   };
+  // saved deals and the listing in progress, shared by everyone signed in (switched on only once the server answers)
+  const sharedApi = {
+    list: async (kind) => { try { const r = await rpc('garage_saved_list', { p_token: token(), p_kind: kind }); return r && r.ok ? r.rows || [] : null; } catch (e) { return null; } },
+    put: async (kind, id, name, data) => { let ok = false; try { const r = await rpc('garage_saved_put', { p_token: token(), p_kind: kind, p_id: id, p_name: name || '', p_data: data || {} }); ok = !!(r && r.ok); } catch (e) { /* offline */ } flagUnsaved(!ok); return ok; },
+    del: async (kind, id) => { try { const r = await rpc('garage_saved_del', { p_token: token(), p_kind: kind, p_id: id }); return !!(r && r.ok); } catch (e) { return false; } },
+  };
+  sharedApi.list('deal').then((rows) => { if (rows === null) return; GH.shared = sharedApi; if (GH.pullDeals) GH.pullDeals(); if (GH.pullListing) GH.pullListing(); });
   const b64bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
   const dlFail = () => document.querySelectorAll('.dl-off').forEach((p) => { p.hidden = false; });
   GH.saveUrl = async (url, filename, btn) => {
