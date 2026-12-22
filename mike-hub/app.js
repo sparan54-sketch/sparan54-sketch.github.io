@@ -72,7 +72,8 @@
     if (!seed) seed = await decrypt('leads.bin');
     const byId = new Map(seed.map((r) => [r.id, r]));
     (out.leads || []).forEach((r) => byId.set(r.id, Object.assign({}, byId.get(r.id) || {}, r)));
-    HUB.store.leads = [...byId.values()];
+    const all = [...byId.values()];
+    HUB.store.leads = (window.GH && GH.dedupeLeads) ? GH.dedupeLeads(all) : all; // the same truck added twice by the daily search shows once
     HUB.store.leadstatus = out.status || [];
     HUB.store.leadlog = out.log || [];
     HUB.me = out.me;
@@ -96,11 +97,14 @@
     hubBundle.scripts.forEach((code) => { const el = document.createElement('script'); el.textContent = code; document.body.appendChild(el); });
     setupHub();
   }
+  let skillsLoading = false;
+  document.addEventListener('click', (e) => { if (!skillsBundle && !skillsLoading && e.target.closest && e.target.closest('[data-goto="claude"], [data-tab="claude"]')) loadSkills(); }, true);
   async function loadSkills() {
+    skillsLoading = true;
     try {
       skillsBundle = await decrypt('skills.bin');
       HUB.store.skills = skillsBundle.skills.map((r) => Object.assign({}, r, { zip: 'zip:' + r.name }));
-    } catch (e) { console.error(e); HUB.store.errors.skills = true; }
+    } catch (e) { console.error(e); HUB.store.errors.skills = true; skillsLoading = false; }
     HUB.run();
   }
   async function loadMarket() {
@@ -117,7 +121,8 @@
     if (!ok) { localStorage.removeItem('mh.token'); showGate(token() ? '' : ''); return; }
     gate.hidden = true; hub.hidden = false;
     HUB.run();
-    if (!skillsBundle) loadSkills();
+    // the skill library (about 1.8 MB) loads only when Claude setup is opened, not on every sign-in
+    { const c = document.getElementById('claude'); if (c && !c.hidden && !skillsBundle && !skillsLoading) loadSkills(); } // opened straight onto Claude setup
     if (!HUB.store.market) { delete HUB.store.errors.market; loadMarket(); }
   }
 
