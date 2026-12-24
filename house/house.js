@@ -9,7 +9,7 @@ const store = { get: k => { try { return localStorage.getItem(k) } catch { retur
 const ROOMS = {
   kitchen: { name: 'Kitchen', game: 'Fallen magnets', alt: 'fridge' },
   living: { name: 'Living room', game: 'Eight records' },
-  bathroom: { name: 'Bathroom', game: 'Stories in the steam' },
+  bathroom: { name: 'Bathroom', game: 'Soap code' },
   workshop: { name: 'Workshop', game: 'Sanded signs' },
   bedroom: { name: 'Bedroom', game: '' } };
 const PLAY = ['kitchen', 'living', 'bathroom', 'workshop'];
@@ -23,7 +23,7 @@ const LINES = {
   slip: 'That room stays mine. You can’t afford to lose another.',
   kitchen: 'The magnets fell off the fridge. Put the words back.',
   living: 'Eight records. Take one from either end, and so will I. Bigger pile wins, and a tie is yours.',
-  bathroom: 'Three stories in the steam. One is true. I made up the other two in the tub.',
+  bathroom: 'Four soaps are hiding behind my mirror, all in a row. Seven tries to get the order right. Do wash your hands first.',
   workshop: 'I sanded the vowels off my signs, and the spaces slipped. Read them to me.',
   won: 'Three rooms. Fine. Fine! I always give in the end. It’s in the name.',
   doors: 'Pick a door. What’s behind it stays my secret until it’s on your porch.',
@@ -129,7 +129,7 @@ function setup() { go('setup'); const g = el('input', { type: 'text', id: 'g', a
 const TESTLINE = 'Try the rooms. Nothing you do in here counts, and nobody hears about it.';
 const testing = () => V?.show?.mode === 'test' && V.show.status === 'playing';
 const tryRooms = async () => { const v = await act('test'); if (v) home() };
-const openTest = async (k, fresh) => { if (fresh || V.show.rooms[k].st !== 'open') { const v = await act('again', { room: k }); if (!v) return; tray.word = ''; tray.text = ''; pickS = null } go(k, k) };
+const openTest = async (k, fresh) => { if (fresh || V.show.rooms[k].st !== 'open') { const v = await act('again', { room: k }); if (!v) return; tray.word = ''; tray.text = ''; wash.id = null } go(k, k) };
 function vTest() { return [el('ul', { class: 'rooms' }, PLAY.map(k => { const st = V.show.rooms[k].st; return el('li', {}, el('button', { type: 'button', class: 'door', onclick: () => openTest(k) }, el('img', { src: `art/${k}.webp`, alt: '' }), el('span', {}, el('b', {}, ROOMS[k].name), st === 'open' ? ROOMS[k].game : st === 'won' ? 'You beat it. Tap for a new one' : 'You lost it. Tap for a new one'))) })),
   el('p', { class: 'small', style: 'margin-top:14px' }, 'Only you can see this page. Your guest always plays the full show.'),
   el('div', { class: 'row' }, btn('Play a full practice show', start), btn('Back door', () => openDesk(), 'dark')), swap()] }
@@ -220,18 +220,21 @@ function vLiving() { const r = half || V.show.rooms.living, owner = {}; r.picks.
     el('div', { class: 'piles' }, pile('you', 'Your pile', r.her), pile('house', 'House’s pile', r.him)),
     r.st === 'open' && el('div', { class: 'row' }, btn('Take back my last turn', async () => { const v = await act('undo', { room: 'living' }); if (v) { draw(); react(v.say, 'living') } }, 'dark', { disabled: !r.undo || !live }))] }
 
-/* bathroom */
-let pickS = null, seen = null;
-function vBath() { const r = V.show.rooms.bathroom, last = r.got.at(-1), key = V.show.id + r.got.length;
-  if (last && seen !== key) return [
-    el('div', { class: 'top' }, el('span', {}, `Story ${r.got.length} of ${r.total}`), bulbs(r.bulbs, 2)),
-    el('div', { class: 'stories' }, last.s.map((t, i) => el('div', { class: 'story ' + (i === last.truth ? 'true' : i === last.pick ? 'fib' : 'fib') }, el('b', {}, i === last.truth ? (last.pick === i ? 'True, and you had it' : 'This one was true') : i === last.pick ? 'You picked this. I made it up' : 'I made this up'), t))),
-    el('div', { class: 'note' }, el('p', {}, last.note), el('a', { href: last.url, target: '_blank', rel: 'noopener noreferrer' }, 'Read about it at ' + last.source)),
-    r.st === 'open' ? el('div', { class: 'row' }, btn('Next story', () => { seen = key; pickS = null; draw(); say('bathroom', 'Wipe the mirror. Here’s another.'); top() }, 'big')) : after('bathroom')];
-  if (r.st !== 'open') return [after('bathroom')];
-  const go_ = btn(pickS == null ? 'Pick the true one' : 'This one is true', async () => { const v = await act('choose', { room: 'bathroom', pick: pickS, at: r.i }); if (v) { draw(); react(v.say, 'bathroom'); top() } }, 'big', { disabled: pickS == null });
-  return [el('div', { class: 'top' }, el('span', {}, `Story ${r.i + 1} of ${r.total}, ${r.right} right so far`), bulbs(r.bulbs, 2)),
-    el('ul', { class: 'stories' }, r.s.map((t, i) => el('li', {}, el('button', { type: 'button', class: 'story', 'aria-pressed': String(pickS === i), onclick: () => { pickS = i; const y = scrollY; draw(); scrollTo(0, y); $('floor').querySelectorAll('.story')[i].focus({ preventScroll: true }) } }, t)))), el('div', { class: 'row' }, go_)] }
+/* bathroom: four different soaps out of seven, in order. Every soap has its own shape as well as its own color */
+const SOAP = [['Rose', '#e8788f', '<path d="M12 21C4 15 2 11 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 3-2 7-10 13z"/>'], ['Lemon', '#f6cf3f', '<circle cx="12" cy="12" r="9.5"/>'], ['Mint', '#6fc49a', '<path d="M3 3h18v18H3z"/>'], ['Sky', '#7fb6ea', '<path d="M12 1.5c5 6 7.5 9 7.5 13a7.5 7.5 0 0 1-15 0c0-4 2.5-7 7.5-13z"/>'], ['Plum', '#a987d6', '<path d="M12 1l11 11-11 11L1 12z"/>'], ['Orange', '#f0924a', '<path d="M12 2l11 19H1z"/>'], ['Pearl', '#fffaf0', '<path d="M12 1l3.2 7.3 7.8.8-5.9 5.2 1.7 7.7-6.8-4-6.8 4 1.7-7.7L1 9.1l7.8-.8z"/>']];
+const soap = i => svg(`<svg viewBox="-1 -1 26 26" aria-hidden="true"><g fill="${SOAP[i][1]}" stroke="#33130f" stroke-width="2" stroke-linejoin="round">${SOAP[i][2]}</g></svg>`);
+const wash = { id: null, put: [] };
+function vBath() { const r = V.show.rooms.bathroom, id = V.show.id + r.got.length + V.show.started; if (wash.id !== id) { wash.id = id; wash.put = [] }
+  const row = (g, kids) => el('div', { class: 'soaps' }, g.map(i => el('span', { class: 'soap', role: 'img', 'aria-label': SOAP[i][0] }, soap(i))), kids);
+  const tell = t => t.spot === 4 ? 'All four in the right spot' : !t.spot && !t.near ? 'None of these are in it' : [t.spot && `${t.spot} in the right spot`, t.near && `${t.near} in the wrong spot`].filter(Boolean).join(', ');
+  const past = r.got.length ? el('ol', { class: 'tries', 'aria-label': 'Your tries' }, r.got.map(t => el('li', {}, row(t.g), el('b', {}, tell(t))))) : null;
+  if (r.st !== 'open') return [after('bathroom'), r.st === 'lost' && r.code && el('div', { class: 'note center' }, el('p', {}, 'The soaps were'), row(r.code)), past];
+  const again = () => { const y = scrollY; draw(); scrollTo(0, y) }, full = wash.put.length === 4;
+  return [el('div', { class: 'top' }, el('span', {}, `${r.bulbs} ${r.bulbs === 1 ? 'try' : 'tries'} left`), bulbs(r.bulbs, 7, 'trie')),
+    el('p', { class: 'clue' }, r.got.length ? 'Use what you learned and try again.' : 'Pick four different soaps and guess their order. After each try I’ll say how many are right.'), past,
+    el('div', { class: 'soaps now', role: 'group', 'aria-label': 'Your next try' }, [0, 1, 2, 3].map(i => { const s = wash.put[i]; return el('button', { type: 'button', class: 'soap', disabled: s == null, 'aria-label': s == null ? `Empty spot ${i + 1}` : `${SOAP[s][0]}, tap to take it off`, onclick: () => { wash.put.splice(i, 1); again() } }, s != null && soap(s)) })),
+    el('div', { class: 'shelf' }, SOAP.map(([n], i) => el('button', { type: 'button', class: 'pick', disabled: wash.put.includes(i) || full, onclick: () => { wash.put.push(i); again() } }, soap(i), n))),
+    el('div', { class: 'row' }, btn(full ? 'Try this order' : `Pick ${4 - wash.put.length} more`, async () => { const v = await act('crack', { room: 'bathroom', pick: [...wash.put] }); if (!v) return; const n = v.show.rooms.bathroom; draw(); if (v.say !== 'tried' || n.st !== 'open') { react(v.say, 'bathroom'); top() } else { const l = n.got.at(-1); say(null, tell(l) + '.'); $('floor').querySelector('.tries li:last-child')?.scrollIntoView({ block: 'nearest' }) } }, 'big', { disabled: !full, id: 'try' }))] }
 
 /* the back door */
 async function desk(a = 'look', arg = {}) { if (busy) return; busy = true; try { D = await rpc('house_desk', { token, act: a, arg }); const y = scrollY; if (screen === 'desk') { draw(); scrollTo(0, y) } return D } catch (e) { oops(e) } finally { busy = false } }
@@ -267,14 +270,14 @@ const how = $('how');
 $('howbtn').onclick = () => { hush(); const own = V?.role === 'owner', L = (...a) => el('li', {}, ...a), B = t => el('b', {}, t);
   $('howbody').replaceChildren(...[el('h2', { id: 'howtitle' }, 'How to use'), el('p', {}, 'A game show run by a house. Beat three of its four rooms and you pick a door with a gift behind it.'),
     el('ol', {}, L('Type your key and tap ', B('Knock'), '. To switch later, tap ', B('Use a different key'), '.'), L('Tap ', B('Start the show'), ', then any room. Play them in any order.'), L('You can lose one room. Lose two and you start over with new puzzles.')),
-    el('h3', {}, 'The rooms'), el('ul', {}, L(B('Kitchen: '), 'tap the magnets to spell three words, then ', B('Stick it up'), '.'), L(B('Living room: '), 'you and the House take turns taking a record from either end. The bigger pile wins. You get one take-back.'), L(B('Bathroom: '), 'find the true story, then tap ', B('This one is true'), '. Get three right.'), L(B('Workshop: '), 'signs with the vowels gone and the spaces moved. Type what each one said, then ', B('Read it out'), '.')),
+    el('h3', {}, 'The rooms'), el('ul', {}, L(B('Kitchen: '), 'tap the magnets to spell three words, then ', B('Stick it up'), '.'), L(B('Living room: '), 'you and the House take turns taking a record from either end. The bigger pile wins. You get one take-back.'), L(B('Bathroom: '), 'find the four hidden soaps and their order in seven tries. “In the wrong spot” means that soap is in the row, but somewhere else.'), L(B('Workshop: '), 'signs with the vowels gone and the spaces moved. Type what each one said, then ', B('Read it out'), '.')),
     el('h3', {}, 'Light bulbs'), el('p', {}, 'Each wrong answer or hint costs a bulb. When the last one goes out, the House keeps the room. Spelling slips are free.'),
     el('h3', {}, 'Good to know'), el('p', {}, 'Your place is saved as you go, on any phone with the same key. Only the first win earns the gift. ', VOICE && ['Tap ', B('Voice'), ' to hear the House talk.']),
     own && [el('h3', {}, 'Your back door'), el('p', {}, 'Your key only plays practice shows. Tap ', B('Back door'), ' to connect your alerts, send a practice win and set the prizes. Tap ', B('Test one room at a time'), ' to try any room as often as you like.')]].flat().filter(Boolean));
   how.showModal(); how.querySelector('.sheet').scrollTop = 0; document.documentElement.style.overflow = 'hidden' };
 $('howshut').onclick = () => how.close(); how.onclick = e => { if (e.target === how) how.close() }; how.onclose = () => { document.documentElement.style.overflow = ''; blink() };
 $('sound').onclick = () => { soundOn = !soundOn; store.set('house.v', soundOn ? '1' : '0'); $('sound').setAttribute('aria-pressed', soundOn); if (soundOn) { const id = Object.keys(LINES).find(k => LINES[k] === $('says').textContent); if (id) say(id) } else hush() };
-fetch('voice/voice.json').then(r => r.ok ? r.json() : null).then(j => { if (j) { VOICE = j; $('sound').hidden = false; $('sound').setAttribute('aria-pressed', soundOn) } }).catch(() => {});
+fetch('voice/voice.json?v=6').then(r => r.ok ? r.json() : null).then(j => { if (j) { VOICE = j; $('sound').hidden = false; $('sound').setAttribute('aria-pressed', soundOn) } }).catch(() => {});
 
 (async () => { picture('house'); blink();
   if (code) return setup(); if (!token) return door();
