@@ -124,6 +124,8 @@ function setup() { go('setup'); const g = el('input', { type: 'text', id: 'g', a
 
 /* the House itself */
 const start = async () => { const v = await act('start'); if (v) go('home', v.show.mode === 'fun' ? 'fun' : 'intro') };
+// back to the front door, so one phone can change from the guest's key to the owner's
+const swap = () => el('div', { class: 'row' }, btn('Use a different key', () => { if (busy) return; clearTimeout(pollT); hush(); token = V = role = D = null; store.set('house.t', null); door() }, 'dark'));
 function vHome() {
   const s = V.show, desk = V.role === 'owner' && btn('Back door', () => openDesk(), 'dark big'), out = [];
   if (!s || ['lost', 'claimed'].includes(s.status)) {
@@ -135,12 +137,12 @@ function vHome() {
       el('div', { class: 'row' }, btn(!s ? 'Start the show' : s.status === 'lost' ? 'Play a new show' : 'Play again for fun', start, 'big')));
     if (s && s.status !== 'playing') { const missed = missedList(s); missed && out.push(missed) }
     if (s && s.status === 'claimed' && s.win && !s.win.told) poll();
-    return [out, desk && el('div', { class: 'row' }, desk)] }
+    return [out, desk && el('div', { class: 'row' }, desk), swap()] }
   const w = wonN(), x = lostN();
   return [el('p', { class: 'tally' }, el('span', {}, `${w} of 3 rooms won`), el('span', {}, x ? 'One lost, none to spare' : 'You can lose one')),
     el('ul', { class: 'rooms' }, PLAY.map(k => { const r = s.rooms[k], prog = r.st === 'won' ? 'Beaten' : r.st === 'lost' ? 'The House kept it' : k === 'living' ? (r.picks.length ? 'Halfway through' : ROOMS[k].game) : r.i ? `${ROOMS[k].game}, ${r.i} of ${r.total} done` : ROOMS[k].game;
       return el('li', {}, el('button', { type: 'button', class: 'door ' + r.st, disabled: r.st !== 'open', onclick: () => go(k, k) }, el('img', { src: `art/${k}.webp`, alt: '' }), el('span', {}, el('b', {}, ROOMS[k].name), prog))) })),
-    V.role === 'owner' && el('p', { class: 'small', style: 'margin-top:14px' }, 'You’re in with your own key, so this is a practice show.'), desk && el('div', { class: 'row' }, desk)] }
+    V.role === 'owner' && el('p', { class: 'small', style: 'margin-top:14px' }, 'You’re in with your own key, so this is a practice show.'), desk && el('div', { class: 'row' }, desk), swap()] }
 function missedList(s) { const m = ['kitchen', 'workshop'].filter(k => s.rooms[k].st === 'lost' && s.rooms[k].got.length); return m.length ? el('p', { class: 'small center' }, 'The one that got away: ' + m.map(k => `“${nice(k, s.rooms[k].got.at(-1))}”`).join(' and ') + '.') : null }
 const nice = (k, t) => k === 'kitchen' ? t[0] + t.slice(1).toLowerCase() : t;
 let pollN = 0, pollT; function poll() { clearTimeout(pollT); if (pollN > 30) return; pollT = setTimeout(async () => { pollN++; try { const v = await rpc('house_look', { token }); if (screen === 'home' && !busy) { V = v; if (v.show?.win?.told) draw(); else poll() } } catch { poll() } }, 5000) }
@@ -250,7 +252,7 @@ function vDesk() { $('floor').className = 'desk'; const real = D.wins.find(w => 
 const how = $('how');
 $('howbtn').onclick = () => { hush(); const own = V?.role === 'owner', L = (...a) => el('li', {}, ...a), B = t => el('b', {}, t);
   $('howbody').replaceChildren(...[el('h2', { id: 'howtitle' }, 'How to use'), el('p', {}, 'A game show run by a house. Beat three of its four rooms and you pick a door with a gift behind it.'),
-    el('ol', {}, L('Type your key and tap ', B('Knock'), '.'), L('Tap ', B('Start the show'), ', then any room. Play them in any order.'), L('You can lose one room. Lose two and you start over with new puzzles.')),
+    el('ol', {}, L('Type your key and tap ', B('Knock'), '. To switch later, tap ', B('Use a different key'), '.'), L('Tap ', B('Start the show'), ', then any room. Play them in any order.'), L('You can lose one room. Lose two and you start over with new puzzles.')),
     el('h3', {}, 'The rooms'), el('ul', {}, L(B('Kitchen: '), 'tap the magnets to spell three words, then ', B('Stick it up'), '.'), L(B('Living room: '), 'you and the House take turns taking a record from either end. The bigger pile wins. You get one take-back.'), L(B('Bathroom: '), 'find the true story, then tap ', B('This one is true'), '. Get three right.'), L(B('Workshop: '), 'signs with the vowels gone and the spaces moved. Type what each one said, then ', B('Read it out'), '.')),
     el('h3', {}, 'Light bulbs'), el('p', {}, 'Each wrong answer or hint costs a bulb. When the last one goes out, the House keeps the room. Spelling slips are free.'),
     el('h3', {}, 'Good to know'), el('p', {}, 'Your place is saved as you go, on any phone with the same key. Only the first win earns the gift. ', VOICE && ['Tap ', B('Voice'), ' to hear the House talk.']),
