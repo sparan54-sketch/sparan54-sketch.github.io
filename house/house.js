@@ -97,6 +97,7 @@ $('back').onclick = () => home();
 const wonN = () => PLAY.filter(k => V.show.rooms[k].st === 'won').length, lostN = () => PLAY.filter(k => V.show.rooms[k].st === 'lost').length;
 function home() {
   const s = V.show; let l = 'intro';
+  if (testing()) { go('home'); say(null, TESTLINE); return }
   if (s && s.status === 'won') { go('doors'); return }
   if (s && s.status === 'claimed') l = s.mode === 'fun' ? 'won' : 'claimed'; else if (s && s.status === 'lost') l = 'lost';
   else if (s && s.status === 'playing') { const w = wonN(), x = lostN(); l = x ? 'slip' : w === 2 ? 'two' : w === 1 ? 'one' : s.mode === 'fun' ? 'fun' : 'intro' } else if (V.paid && V.role === 'guest') l = 'fun';
@@ -124,12 +125,22 @@ function setup() { go('setup'); const g = el('input', { type: 'text', id: 'g', a
     el('label', { for: 'g' }, 'Guest key, for the player'), g, el('p', { class: 'small' }, 'Five or more letters or numbers. Capitals and spaces don’t matter.'),
     el('label', { for: 'o' }, 'Your key, for the back door'), o, el('p', { class: 'small' }, 'Eight or more, and different from the guest key.'), el('div', { class: 'row' }, b), err)); say('setup') }
 
+/* the owner can open any room by itself, as often as they like */
+const TESTLINE = 'Try the rooms. Nothing you do in here counts, and nobody hears about it.';
+const testing = () => V?.show?.mode === 'test' && V.show.status === 'playing';
+const tryRooms = async () => { const v = await act('test'); if (v) home() };
+const openTest = async (k, fresh) => { if (fresh || V.show.rooms[k].st !== 'open') { const v = await act('again', { room: k }); if (!v) return; tray.word = ''; tray.text = ''; pickS = null } go(k, k) };
+function vTest() { return [el('ul', { class: 'rooms' }, PLAY.map(k => { const st = V.show.rooms[k].st; return el('li', {}, el('button', { type: 'button', class: 'door', onclick: () => openTest(k) }, el('img', { src: `art/${k}.webp`, alt: '' }), el('span', {}, el('b', {}, ROOMS[k].name), st === 'open' ? ROOMS[k].game : st === 'won' ? 'You beat it. Tap for a new one' : 'You lost it. Tap for a new one'))) })),
+  el('p', { class: 'small', style: 'margin-top:14px' }, 'Only you can see this page. Your guest always plays the full show.'),
+  el('div', { class: 'row' }, btn('Play a full practice show', start), btn('Back door', () => openDesk(), 'dark')), swap()] }
+
 /* the House itself */
 const start = async () => { const v = await act('start'); if (v) go('home', v.show.mode === 'fun' ? 'fun' : 'intro') };
 // back to the front door, so one phone can change from the guest's key to the owner's
 const swap = () => el('div', { class: 'row' }, btn('Use a different key', () => { if (busy) return; clearTimeout(pollT); hush(); token = V = role = D = null; store.set('house.t', null); door() }, 'dark'));
 function vHome() {
-  const s = V.show, desk = V.role === 'owner' && btn('Back door', () => openDesk(), 'dark big'), out = [];
+  if (testing()) return vTest();
+  const s = V.show, desk = V.role === 'owner' && [btn('Test one room at a time', tryRooms, 'dark big'), btn('Back door', () => openDesk(), 'dark big')], out = [];
   if (!s || ['lost', 'claimed'].includes(s.status)) {
     if (s && s.status === 'claimed') { face = 'joy'; $('stage').dataset.face = 'joy' }
     out.push(el('div', { class: 'center' },
@@ -159,6 +170,7 @@ function vDoors() { face = 'joy'; $('stage').dataset.face = 'joy'; $('back').hid
 
 /* shared parts of a room */
 function after(k) { const r = V.show.rooms[k]; if (r.st === 'open') return null; const s = V.show.status;
+  if (testing()) return el('div', { class: 'center' }, el('h2', {}, r.st === 'won' ? `You beat the ${ROOMS[k].name.toLowerCase()}` : 'The House keeps this one'), el('div', { class: 'row' }, btn('Play this room again', () => openTest(k, true), 'big'), btn('Try another room', () => home(), 'dark big')));
   const next = s === 'won' ? ['See the doors', () => go('doors')] : s === 'lost' ? ['Back to the House', () => home()] : ['Next room', () => home()];
   if (s === 'claimed') next[0] = 'See how you did', next[1] = () => home();
   return el('div', { class: 'center' }, el('h2', {}, r.st === 'won' ? `You beat the ${ROOMS[k].name.toLowerCase()}` : 'The House keeps this one'), el('div', { class: 'row' }, btn(next[0], next[1], 'big'))) }
@@ -258,7 +270,7 @@ $('howbtn').onclick = () => { hush(); const own = V?.role === 'owner', L = (...a
     el('h3', {}, 'The rooms'), el('ul', {}, L(B('Kitchen: '), 'tap the magnets to spell three words, then ', B('Stick it up'), '.'), L(B('Living room: '), 'you and the House take turns taking a record from either end. The bigger pile wins. You get one take-back.'), L(B('Bathroom: '), 'find the true story, then tap ', B('This one is true'), '. Get three right.'), L(B('Workshop: '), 'signs with the vowels gone and the spaces moved. Type what each one said, then ', B('Read it out'), '.')),
     el('h3', {}, 'Light bulbs'), el('p', {}, 'Each wrong answer or hint costs a bulb. When the last one goes out, the House keeps the room. Spelling slips are free.'),
     el('h3', {}, 'Good to know'), el('p', {}, 'Your place is saved as you go, on any phone with the same key. Only the first win earns the gift. ', VOICE && ['Tap ', B('Voice'), ' to hear the House talk.']),
-    own && [el('h3', {}, 'Your back door'), el('p', {}, 'Your key only plays practice shows. Tap ', B('Back door'), ' to connect your alerts, send a practice win and set the prizes.')]].flat().filter(Boolean));
+    own && [el('h3', {}, 'Your back door'), el('p', {}, 'Your key only plays practice shows. Tap ', B('Back door'), ' to connect your alerts, send a practice win and set the prizes. Tap ', B('Test one room at a time'), ' to try any room as often as you like.')]].flat().filter(Boolean));
   how.showModal(); how.querySelector('.sheet').scrollTop = 0; document.documentElement.style.overflow = 'hidden' };
 $('howshut').onclick = () => how.close(); how.onclick = e => { if (e.target === how) how.close() }; how.onclose = () => { document.documentElement.style.overflow = ''; blink() };
 $('sound').onclick = () => { soundOn = !soundOn; store.set('house.v', soundOn ? '1' : '0'); $('sound').setAttribute('aria-pressed', soundOn); if (soundOn) { const id = Object.keys(LINES).find(k => LINES[k] === $('says').textContent); if (id) say(id) } else hush() };
