@@ -12,5 +12,6 @@ self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
  if(u.pathname.startsWith('/debatr/'))return; // separate page
  if(u.pathname.startsWith('/supper-passport/'))return; // separate page
  if(u.pathname.startsWith('/mike-hub/'))return; // separate page
+ if(u.pathname.startsWith('/house/'))return; // separate page
  if(r.mode==='navigate'||u.pathname.endsWith('/')||u.pathname.endsWith('.html')){e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(V).then(c=>c.put('index.html',cp));return res}).catch(()=>caches.match('index.html')));return}
  e.respondWith(caches.match(r,{ignoreSearch:true}).then(hit=>{const net=fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(V).then(c=>c.put(r,cp))}return res});return hit||net}))});
