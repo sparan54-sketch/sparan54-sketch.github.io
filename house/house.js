@@ -116,7 +116,9 @@ function door(msg) { screen = 'door'; document.body.dataset.room = 'house'; face
 function setup() { go('setup'); const g = el('input', { type: 'text', id: 'g', autocomplete: 'off', autocapitalize: 'none', maxlength: '60' }), o = el('input', { type: 'text', id: 'o', autocomplete: 'off', autocapitalize: 'none', maxlength: '60' });
   const err = el('p', { class: 'err', role: 'alert', hidden: true }), b = el('button', { class: 'btn big', type: 'submit' }, 'Cut the keys');
   $('floor').replaceChildren(el('form', { onsubmit: async e => { e.preventDefault(); if (busy) return; busy = b.disabled = true;
-    try { await rpc('house_setup', { code, guest_key: g.value, owner_key: o.value }); history.replaceState(null, '', location.pathname); busy = false; door(); $('says').textContent = 'Locks changed. Come in with your own key first.' }
+    try { await rpc('house_setup', { code, guest_key: g.value, owner_key: o.value }); history.replaceState(null, '', location.pathname);
+      try { const r = await rpc('house_enter', { key: o.value }); if (!r.token) throw 0; token = r.token; store.set('house.t', token); V = await rpc('house_look', { token }); role = V.role; busy = false; await openDesk(); if (!D?.hook || D.hook !== 'button') setTimeout(() => $('tok')?.scrollIntoView({ block: 'center' }), 200) } // straight in, so nobody has to type the new key twice
+      catch { busy = false; door(); $('says').textContent = 'Locks changed. Come in with your own key first.' } }
     catch (x) { err.hidden = false; err.textContent = x.message } finally { busy = false; b.disabled = false } } },
     el('p', {}, 'This page works once. The keys can’t be looked up later, so pick two you’ll remember. Don’t reuse a password from anywhere else.'),
     el('label', { for: 'g' }, 'Guest key, for the player'), g, el('p', { class: 'small' }, 'Five or more letters or numbers. Capitals and spaces don’t matter.'),
