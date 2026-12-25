@@ -180,7 +180,7 @@ addEventListener('hashchange',()=>location.reload());
 if(!code)return stop('This garden opens with its own link. Tap the link in your text message, hon.');
 try{
  const g=await rpc('mom_look',code);if(!g?.role)return stop("This link isn't working, hon. Ask for a new one.");
- const p=JSON.parse(new TextDecoder().decode(await open('game.bin',g.game)));
+ const p=JSON.parse(new TextDecoder().decode(await open('game.bin?'+Date.now(),g.game)));
  g.dial=()=>rpc('mom_dial',code);if(g.role=='owner')g.check=()=>setTimeout(()=>rpc('mom_look',code).then(n=>{g.real=n.real;g.last=n.last;g.onnews?.()}).catch(()=>{}),4000);
  g.clipReady=open('win.bin',g.clip).then(b=>URL.createObjectURL(new Blob([b],{type:'video/mp4'}))).catch(()=>'');
  window.GG=g;document.body.innerHTML=p.body;const s=document.createElement('script');s.textContent=p.js;document.body.append(s);
