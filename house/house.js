@@ -37,7 +37,7 @@ const LINES = {
 const FAILS = { signed_out: 'You’re signed out. Use your key again.', setup_used: 'That setup link has already been used, or it isn’t complete.', key_short: 'That key is too short. The guest key needs 5 letters or numbers, yours needs 8.', key_same: 'The two keys have to be different.', locked: 'Too many wrong keys. The lock opens again in 15 minutes.', wrong_key: 'That key doesn’t fit. Capitals and spaces don’t matter, so check the spelling.', not_ready: 'The House isn’t open yet.', last_bulb: 'That’s your last bulb, so no more hints.', blank: 'Type an answer first.', door_shut: 'Nothing is behind that door right now. Pick another.', bad_url: 'That address doesn’t look right. It should start with https:// and have no spaces.', bad_key: 'That webhook key looks too short or has a space in it.', bad_token: 'That doesn’t look like a GitHub token. It starts with github_pat_.', bad_topic: 'A topic is 6 to 64 letters, numbers, dashes or underscores.', bad_ceiling: 'Pick a limit from $5 to $1,000.', slow_down: 'One was just sent. Give it 15 seconds.' };
 
 let V = null, screen = 'home', busy = false, token = store.get('house.t'), role = null, D = null;
-const code = new URLSearchParams(location.hash.slice(1)).get('setup');
+const code = new URLSearchParams(location.hash.slice(1)).get('setup'), link = new URLSearchParams(location.hash.slice(1)).get('k');
 
 /* small helpers */
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag);
@@ -141,6 +141,7 @@ const swap = () => el('div', { class: 'row' }, btn('Use a different key', () => 
 function vHome() {
   if (testing()) return vTest();
   const s = V.show, desk = V.role === 'owner' && [btn('Test one room at a time', tryRooms, 'dark big'), btn('Back door', () => openDesk(), 'dark big')], out = [];
+  if (link && V.role === 'owner') out.push(el('p', { class: 'note center' }, 'This is the guest’s link. You’re signed in with your own key here, so nothing you play counts as the guest’s.'));
   if (!s || ['lost', 'claimed'].includes(s.status)) {
     if (s && s.status === 'claimed') { face = 'joy'; $('stage').dataset.face = 'joy' }
     out.push(el('div', { class: 'center' },
@@ -269,7 +270,7 @@ function vDesk() { $('floor').className = 'desk'; const real = D.wins.find(w => 
 const how = $('how');
 $('howbtn').onclick = () => { hush(); const own = V?.role === 'owner', L = (...a) => el('li', {}, ...a), B = t => el('b', {}, t);
   $('howbody').replaceChildren(...[el('h2', { id: 'howtitle' }, 'How to use'), el('p', {}, 'A game show run by a house. Beat three of its four rooms and you pick a door with a gift behind it.'),
-    el('ol', {}, L('Type your key and tap ', B('Knock'), '. To switch later, tap ', B('Use a different key'), '.'), L('Tap ', B('Start the show'), ', then any room. Play them in any order.'), L('You can lose one room. Lose two and you start over with new puzzles.')),
+    el('ol', {}, L('If the House asks for a key, type it and tap ', B('Knock'), '. To switch later, tap ', B('Use a different key'), '.'), L('Tap ', B('Start the show'), ', then any room. Play them in any order.'), L('You can lose one room. Lose two and you start over with new puzzles.')),
     el('h3', {}, 'The rooms'), el('ul', {}, L(B('Kitchen: '), 'tap the magnets to spell three words, then ', B('Stick it up'), '.'), L(B('Living room: '), 'you and the House take turns taking a record from either end. The bigger pile wins. You get one take-back.'), L(B('Bathroom: '), 'find the four hidden soaps and their order in seven tries. “In the wrong spot” means that soap is in the row, but somewhere else.'), L(B('Workshop: '), 'signs with the vowels gone and the spaces moved. Type what each one said, then ', B('Read it out'), '.')),
     el('h3', {}, 'Light bulbs'), el('p', {}, 'Each wrong answer or hint costs a bulb. When the last one goes out, the House keeps the room. Spelling slips are free.'),
     el('h3', {}, 'Good to know'), el('p', {}, 'Your place is saved as you go, on any phone with the same key. Only the first win earns the gift. ', VOICE && ['Tap ', B('Voice'), ' to hear the House talk.']),
@@ -280,8 +281,9 @@ $('sound').onclick = () => { soundOn = !soundOn; store.set('house.v', soundOn ? 
 fetch('voice/voice.json?v=6').then(r => r.ok ? r.json() : null).then(j => { if (j) { VOICE = j; $('sound').hidden = false; $('sound').setAttribute('aria-pressed', soundOn) } }).catch(() => {});
 
 (async () => { picture('house'); blink();
-  if (code) return setup(); if (!token) return door();
+  if (code) return setup(); if (!token && !link) return door();
   $('says').textContent = 'One moment. I’m finding my slippers.';
-  const load = async () => { try { V = await rpc('house_look', { token }); role = V.role; home() } catch (e) { if (e.code === 'offline') { $('says').textContent = 'I can’t hear you.'; $('floor').replaceChildren(el('p', { class: 'err', role: 'alert' }, e.message), el('div', { class: 'row' }, btn('Try again', load, 'big'))) } else oops(e) } }; load() })();
+  const enter = async () => { const r = await rpc('house_enter', { key: link }); if (r.error) { const m = r.error === 'wrong_key' ? 'This link doesn’t open the House any more. Ask for a new one, or type a key.' : FAILS[r.error]; throw Object.assign(new Error(m), { code: 'link' }) } token = r.token; store.set('house.t', token) };
+  const load = async () => { try { if (!token) await enter(); try { V = await rpc('house_look', { token }) } catch (e) { if (e.code !== 'signed_out' || !link) throw e; await enter(); V = await rpc('house_look', { token }) } role = V.role; home() } catch (e) { if (e.code === 'link') return door(e.message); if (e.code === 'offline') { $('says').textContent = 'I can’t hear you.'; $('floor').replaceChildren(el('p', { class: 'err', role: 'alert' }, e.message), el('div', { class: 'row' }, btn('Try again', load, 'big'))) } else oops(e) } }; load() })();
 if (LOCAL) window.__house = { get V() { return V }, LINES };
 })();
