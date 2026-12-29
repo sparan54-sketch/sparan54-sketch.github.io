@@ -71,7 +71,8 @@
     if (!hub) await injectHub();
     if (!seed) seed = await decrypt('leads.bin');
     const byId = new Map(seed.map((r) => [r.id, r]));
-    (out.leads || []).forEach((r) => byId.set(r.id, Object.assign({}, byId.get(r.id) || {}, r)));
+    // Mike's area: anything from the old Northeast list stays out of his tabs and counts
+    (out.leads || []).filter((r) => r.state === 'KY' || r.state === 'TN').forEach((r) => byId.set(r.id, Object.assign({}, byId.get(r.id) || {}, r)));
     const all = [...byId.values()];
     HUB.store.leads = (window.GH && GH.dedupeLeads) ? GH.dedupeLeads(all) : all; // the same truck added twice by the daily search shows once
     HUB.store.leadstatus = out.status || [];
