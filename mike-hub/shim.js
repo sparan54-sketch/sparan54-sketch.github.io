@@ -2,7 +2,7 @@
 (function () {
   const calcs = {}, draws = {}, listeners = [];
   const store = { leads: null, leadstatus: null, leadlog: null, skills: null, market: null, errors: {} };
-  let params = { region: 'northeast', timing: '', cat: '', status: '' };
+  let params = { region: 'all', timing: '', cat: '', status: '' };
   try { const saved = JSON.parse(localStorage.getItem('mh.p2') || '{}'); ['region', 'timing', 'cat', 'signal', 'sort'].forEach((k) => { if (saved[k] != null) params[k] = saved[k]; }); } catch (e) { /* ignore */ }
   function data(id) {
     if (store.errors[id]) return { status: 'error', data: null };
@@ -40,7 +40,7 @@
     onData: (f) => { listeners.push(f); try { f(); } catch (e) { /* not ready */ } },
     params: () => params,
     setParams: (p) => { Object.entries(p).forEach(([k, v]) => { params[k] = v == null ? '' : v; }); try { localStorage.setItem('mh.p2', JSON.stringify(params)); } catch (e) { /* ignore */ } run(); },
-    resetParams: () => { params = { region: 'northeast', timing: '', cat: '', status: '' }; run(); },
+    resetParams: () => { params = { region: 'all', timing: '', cat: '', status: '' }; run(); },
     setLink: (id) => { try { history.replaceState(null, '', '#' + id); } catch (e) { /* ignore */ } },
     colors: ['#2B59FF'],
     refresh: run,

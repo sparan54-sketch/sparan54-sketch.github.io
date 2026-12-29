@@ -127,6 +127,8 @@
   }
 
   function setupHub() {
+  // the old Northeast leads: the server answers only the Admin sign-in
+  GH.retired = () => rpc('garage_retired', { p_token: token() });
   // saving goes to Supabase
   const flagUnsaved = (bad) => document.querySelectorAll('#unsaved').forEach((p) => { p.hidden = !bad; });
   GH.saveStatus = async (key, status) => {
